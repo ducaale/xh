@@ -53,8 +53,8 @@ module completions {
     --output(-o): path        # Save output to FILE instead of stdout
     --download(-d)            # Download the body to a file instead of printing it
     --continue(-c)            # Resume an interrupted download. Requires --download and --output
-    --session: string         # Create, or reuse and update a session
-    --session-read-only: string # Create or read a session without updating it from the request/response exchange
+    --session: path           # Create, or reuse and update a session
+    --session-read-only: path # Create or read a session without updating it from the request/response exchange
     --auth-type(-A): string@"nu-complete xh auth_type" # Specify the auth mechanism
     --auth(-a): string        # Authenticate as USER with PASS (-A basic|digest) or with TOKEN (-A bearer)
     --bearer: string          # Authenticate with a bearer token

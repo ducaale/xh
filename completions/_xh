@@ -31,8 +31,8 @@ none\:"Disable both coloring and formatting"))' \
 '--history-print=[The same as --print but applies only to intermediary requests/responses]:FORMAT:_default' \
 '-o+[Save output to FILE instead of stdout]:FILE:_files' \
 '--output=[Save output to FILE instead of stdout]:FILE:_files' \
-'--session=[Create, or reuse and update a session]:FILE:_default' \
-'(--session)--session-read-only=[Create or read a session without updating it from the request/response exchange]:FILE:_default' \
+'--session=[Create, or reuse and update a session]:FILE:_files' \
+'(--session)--session-read-only=[Create or read a session without updating it from the request/response exchange]:FILE:_files' \
 '-A+[Specify the auth mechanism]:AUTH_TYPE:(basic bearer digest)' \
 '--auth-type=[Specify the auth mechanism]:AUTH_TYPE:(basic bearer digest)' \
 '-a+[Authenticate as USER with PASS (-A basic|digest) or with TOKEN (-A bearer)]:USER[:PASS] | TOKEN:_default' \

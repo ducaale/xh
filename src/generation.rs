@@ -1,4 +1,4 @@
-use std::io;
+use std::io::{self, Write};
 
 use clap_complete::Shell;
 use clap_complete_nushell::Nushell;
@@ -20,23 +20,9 @@ pub fn generate(bin_name: &str, generate: Generate) {
             clap_complete::generate(Shell::Elvish, &mut app, bin_name, &mut io::stdout());
         }
         Generate::CompleteFish => {
-            use std::io::Write;
-            let mut buf = Vec::new();
-            clap_complete::generate(Shell::Fish, &mut app, bin_name, &mut buf);
-            let mut stdout = io::stdout();
-            // Based on https://github.com/fish-shell/fish-shell/blob/1e61e6492db879ba6c32013f901d84b067ca22eb/share/completions/curl.fish#L1-L6
-            let preamble = format!(
-                r#"# Complete paths after @ in options:
-function __{bin_name}_complete_data
-    string match -qr '^(?<prefix>.*@)(?<path>.*)' -- (commandline -ct)
-    printf '%s\n' -- $prefix(__fish_complete_path $path)
-end
-complete -c {bin_name} -n 'string match -qr "@" -- (commandline -ct)' -kxa "(__{bin_name}_complete_data)"
-
-"#,
-            );
-            stdout.write_all(preamble.as_bytes()).unwrap();
-            stdout.write_all(&buf).unwrap();
+            io::stdout()
+                .write_all(&render_fish_completion(bin_name))
+                .unwrap();
         }
         Generate::CompleteNushell => {
             clap_complete::generate(Nushell, &mut app, bin_name, &mut io::stdout());
@@ -54,6 +40,31 @@ complete -c {bin_name} -n 'string match -qr "@" -- (commandline -ct)' -kxa "(__{
             generate_markdown(&mut app);
         }
     }
+}
+
+fn render_fish_completion(bin_name: &str) -> Vec<u8> {
+    let mut app = Cli::into_app();
+    let mut buf = fish_preamble(bin_name).into_bytes();
+    clap_complete::generate(Shell::Fish, &mut app, bin_name, &mut buf);
+    buf
+}
+
+// Based on https://github.com/fish-shell/fish-shell/blob/1e61e6492db879ba6c32013f901d84b067ca22eb/share/completions/curl.fish#L1-L6
+fn fish_preamble(bin_name: &str) -> String {
+    format!(
+        r#"# Complete paths after @ in options:
+function __{bin_name}_complete_data
+    string match -qr '^(?<prefix>.*@)(?<path>.*)' -- (commandline -ct)
+    printf '%s\n' -- $prefix(__fish_complete_path $path)
+end
+# Fish offers filenames by default. The positional argument is a URL, so
+# `xh <tab>` should not. Options that take a path opt back in with -F.
+# https://github.com/ducaale/xh/issues/340
+complete -c {bin_name} -f
+complete -c {bin_name} -n 'string match -qr "@" -- (commandline -ct)' -kxa "(__{bin_name}_complete_data)"
+
+"#,
+    )
 }
 
 fn generate_markdown(app: &mut clap::Command) {
@@ -367,6 +378,40 @@ fn parse_help(body: &str) -> Vec<ParsedHelp<'_>> {
 mod tests {
     use super::*;
     use indoc::indoc;
+
+    #[test]
+    fn fish_completion_disables_default_file_completion() {
+        let completion = String::from_utf8(render_fish_completion("xh")).unwrap();
+        assert!(
+            completion.contains("complete -c xh -f\n"),
+            "fish should not offer files for `xh <tab>`"
+        );
+    }
+
+    #[test]
+    fn fish_completion_keeps_file_completion_for_path_options() {
+        let completion = String::from_utf8(render_fish_completion("xh")).unwrap();
+        for flag in [
+            "output",
+            "session",
+            "session-read-only",
+            "cert",
+            "cert-key",
+            "unix-socket",
+        ] {
+            let line = completion
+                .lines()
+                .find(|line| line.contains(&format!(" -l {flag} ")))
+                .unwrap_or_else(|| panic!("missing fish completion for --{flag}"));
+            assert!(
+                line.split_whitespace().any(|token| token == "-F"),
+                "--{flag} should still offer files, got: {line}"
+            );
+        }
+        assert!(completion.contains(
+            "complete -c xh -n 'string match -qr \"@\" -- (commandline -ct)' -kxa \"(__xh_complete_data)\""
+        ));
+    }
 
     #[test]
     fn parse_help_with_definition() {

@@ -13,7 +13,7 @@ use std::time::Duration;
 use anyhow::{Context, anyhow};
 use clap::builder::Styles;
 use clap::builder::styling::{AnsiColor, Effects};
-use clap::{self, ArgAction, FromArgMatches, ValueEnum};
+use clap::{self, ArgAction, FromArgMatches, ValueEnum, ValueHint};
 use encoding_rs::Encoding;
 use regex_lite::Regex;
 use reqwest::{Method, Url, tls};
@@ -234,11 +234,16 @@ Example: --print=Hb"
     ///
     /// Within a session, custom headers, auth credentials, as well as any cookies sent
     /// by the server persist between requests.
-    #[clap(long, value_name = "FILE")]
+    #[clap(long, value_name = "FILE", value_hint = ValueHint::FilePath)]
     pub session: Option<OsString>,
 
     /// Create or read a session without updating it from the request/response exchange.
-    #[clap(long, value_name = "FILE", conflicts_with = "session")]
+    #[clap(
+        long,
+        value_name = "FILE",
+        conflicts_with = "session",
+        value_hint = ValueHint::FilePath
+    )]
     pub session_read_only: Option<OsString>,
 
     #[clap(skip)]
