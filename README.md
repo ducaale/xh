@@ -38,6 +38,7 @@ iwr -useb https://raw.githubusercontent.com/ducaale/xh/master/install.ps1 | iex
 | Fedora                        | Copr\*\*\*\*\* | `sudo dnf install xh`                      |
 | FreeBSD                       | FreshPorts     | `pkg install xh`                           |
 | NetBSD                        | pkgsrc         | `pkgin install xh`                         |
+| openSUSE                      | Zypper         | `sudo zypper install xh`                   |
 | Linux & macOS                 | Nixpkgs        | `nix-env -iA nixpkgs.xh`                   |
 | Linux & macOS                 | [Flox]         | `flox install xh`                          |
 | Linux & macOS                 | Homebrew       | `brew install xh`                          |
