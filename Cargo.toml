@@ -17,7 +17,7 @@ exclude = ["assets/xhs", "assets/xhs.1.gz"]
 [dependencies]
 anyhow = "1.0.38"
 brotli = { version = "8", default-features = false, features = ["std"] }
-chardetng = "0.1.15"
+chardetng = "1"
 clap = { version = "4.4", features = ["derive", "wrap_help", "string"] }
 clap_complete = "4.4"
 clap_complete_nushell = "4.4"
