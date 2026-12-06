@@ -718,7 +718,9 @@ fn detect_encoding(mut bytes: &[u8], mut complete: bool, url: &Url) -> &'static 
     }
 
     // HTTPie uses https://pypi.org/project/charset-normalizer/
-    let mut detector = chardetng::EncodingDetector::new();
+    // ISO-2022-JP detection was always enabled before chardetng v1, so
+    // keep that behavior.
+    let mut detector = chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Allow);
     detector.feed(bytes, complete);
     let tld = url.domain().and_then(get_tld).map(str::as_bytes);
     // The `allow_utf8` parameter is meant for HTML content:
@@ -726,7 +728,7 @@ fn detect_encoding(mut bytes: &[u8], mut complete: bool, url: &Url) -> &'static 
     // We always enable it because we're more geared toward APIs than
     // toward plain webpages, and because we don't have a full HTML parser
     // to implement proper UTF-8 detection.
-    detector.guess(tld, true)
+    detector.guess(tld, chardetng::Utf8Detection::Allow)
 }
 
 fn get_tld(domain: &str) -> Option<&str> {
