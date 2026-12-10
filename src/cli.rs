@@ -341,6 +341,10 @@ Example: --print=Hb"
     #[clap(long, hide = cfg!(not(all(feature = "native-tls", feature = "rustls"))))]
     pub native_tls: bool,
 
+    /// Whether `--no-verify` was the last word on certificate verification.
+    #[clap(skip)]
+    pub no_verify: bool,
+
     /// The default scheme to use if not specified in the URL.
     #[clap(long, value_name = "SCHEME", hide = true)]
     pub default_scheme: Option<String>,
@@ -623,6 +627,7 @@ impl Cli {
             (false, true) => Some(false),
             (false, false) => None,
         };
+        self.no_verify = matches.get_flag("no-verify");
         self.stream = match (self.stream_raw, matches.get_flag("no-stream")) {
             (true, true) => unreachable!(),
             (true, false) => Some(true),

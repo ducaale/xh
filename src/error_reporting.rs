@@ -1,6 +1,10 @@
 use std::process::ExitCode;
 
-pub(crate) fn additional_messages(err: &anyhow::Error, native_tls: bool) -> Vec<String> {
+pub(crate) fn additional_messages(
+    err: &anyhow::Error,
+    native_tls: bool,
+    no_verify: bool,
+) -> Vec<String> {
     let mut msgs = Vec::new();
 
     #[cfg(feature = "rustls")]
@@ -10,7 +14,20 @@ pub(crate) fn additional_messages(err: &anyhow::Error, native_tls: bool) -> Vec<
         msgs.push("Try running without the --native-tls flag.".into());
     }
 
+    if no_verify && is_certificate_error(err) {
+        msgs.push(
+            "Note: --no-verify resets any earlier --verify option, it does not disable \
+             certificate verification. Use --verify=no to skip verification."
+                .into(),
+        );
+    }
+
     msgs
+}
+
+fn is_certificate_error(err: &anyhow::Error) -> bool {
+    err.chain()
+        .any(|cause| cause.to_string().to_lowercase().contains("certificate"))
 }
 
 /// Format certificate expired/not valid yet messages. By default these print
@@ -75,4 +92,22 @@ pub(crate) fn exit_code(err: &anyhow::Error) -> ExitCode {
     }
 
     ExitCode::FAILURE
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_verify_hint_on_certificate_error() {
+        let err = anyhow::anyhow!("invalid peer certificate: UnknownIssuer");
+        assert!(
+            additional_messages(&err, false, true)
+                .iter()
+                .any(|m| m.contains("--verify=no"))
+        );
+        assert!(additional_messages(&err, false, false).is_empty());
+        let other = anyhow::anyhow!("connection refused");
+        assert!(additional_messages(&other, false, true).is_empty());
+    }
 }

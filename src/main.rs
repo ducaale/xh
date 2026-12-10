@@ -78,6 +78,7 @@ fn main() -> ExitCode {
     log::debug!("{args:#?}");
 
     let native_tls = args.native_tls;
+    let no_verify = args.no_verify;
     let bin_name = args.bin_name.clone();
 
     match run(args) {
@@ -86,7 +87,7 @@ fn main() -> ExitCode {
             log::debug!("{err:#?}");
             eprintln!("{bin_name}: error: {err:?}");
 
-            for message in error_reporting::additional_messages(&err, native_tls) {
+            for message in error_reporting::additional_messages(&err, native_tls, no_verify) {
                 eprintln!();
                 eprintln!("{message}");
             }
