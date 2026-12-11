@@ -186,6 +186,21 @@ xhs httpbin.org/get # resolves to https://httpbin.org/get
 If `xh` is invoked as `http` or `https` (by renaming the binary), or if the `XH_HTTPIE_COMPAT_MODE` environment variable is set,
 it will run in HTTPie compatibility mode. The only current difference is that `--check-status` is not enabled by default.
 
+### Piping JSON with verbose output
+
+When standard output is piped, xh normally prints only the response body there.
+`--verbose` adds the request and response details to that same stream. To keep
+the body usable by tools like `jq`, combine `--verbose` with `--download`:
+
+```sh
+xh --verbose --download GET httpbin.org/json | jq .
+```
+
+With no `--output` file and standard output redirected, download mode writes
+the body to standard output and sends the verbose details and download
+progress to standard error. With standard output connected to a terminal,
+download mode saves to a file instead.
+
 ## Examples
 
 ```sh
