@@ -275,7 +275,7 @@ Each `--OPTION` can be reset with a `--no-OPTION` argument.
   
   - `complete-bash`: Generate completions for bash
   - `complete-elvish`: Generate completions for elvish
-  - `complete-fish`: Generage completions for fish
+  - `complete-fish`: Generate completions for fish
   - `complete-nushell`: Generate completions for nushell
   - `complete-powershell`: Generate completions for powershell
   - `complete-zsh`: Generate completions for zsh
@@ -369,7 +369,7 @@ xh get httpbin.org/json id==5 sort==true
 
 Send a GET request and include a header named `X-Api-Key` with value `12345`:
 ```
-xh get Ihttpbin.org/json x-api-key:12345
+xh get httpbin.org/json x-api-key:12345
 ```
 
 Send a POST request with body read from stdin:
