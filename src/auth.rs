@@ -1,9 +1,11 @@
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::{self, Write};
+use std::path::PathBuf;
 use std::process;
 
 use anyhow::{Context as _, Result, anyhow};
+use base64::{Engine as _, engine::general_purpose::STANDARD as base64_standard};
 use regex_lite::Regex;
 use reqwest::StatusCode;
 use reqwest::blocking::{Request, Response};
@@ -21,7 +23,6 @@ pub enum Auth {
     Bearer(String),
     Basic(String, Option<String>),
     Digest(String, String),
-    Plugin(AuthPlugin),
 }
 
 impl Auth {
@@ -111,18 +112,22 @@ impl Middleware for DigestAuthMiddleware<'_> {
 }
 
 #[derive(Debug, Serialize)]
-struct PluginInput<'a> {
-    url: &'a str,
-    auth: &'a [String],
+#[serde(untagged)]
+enum PluginInput<'a> {
+    Auth {
+        url: &'a str,
+        auth: &'a [String],
+    },
+    AuthSign {
+        method: &'a str,
+        url: &'a str,
+        headers: &'a [Header],
+        body_base64: Option<&'a str>,
+        auth: &'a [String],
+    },
 }
 
-impl<'a> PluginInput<'a> {
-    fn new(url: &'a str, auth: &'a [String]) -> Self {
-        PluginInput { url, auth }
-    }
-}
-
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 struct Header {
     name: String,
     value: String,
@@ -143,29 +148,73 @@ struct PluginResponseErr {
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct AuthPlugin {
-    pub headers: HeaderMap,
+    plugin_path: PathBuf,
+    auth: Vec<String>,
+    is_auth_sign: bool,
 }
 
 impl AuthPlugin {
-    pub fn exec(name_or_path: OsString, url: String, auth: Vec<String>) -> Result<Self> {
-        let plugin_input = PluginInput::new(&url, &auth);
-
+    pub fn new(name_or_path: OsString, auth: Vec<String>, is_auth_sign: bool) -> Self {
+        let mut name_with_prefix = OsString::from("xh-plugin-");
         let plugin_path = std::path::PathBuf::from(if is_path(&name_or_path) {
-            name_or_path
+            &name_or_path
         } else {
-            let mut name = OsString::from("xh-plugin-");
-            name.push(name_or_path);
-            name
+            name_with_prefix.push(&name_or_path);
+            &name_with_prefix
         });
 
-        log::debug!("Spawning plugin {:?}", plugin_path);
-        let mut child = process::Command::new(&plugin_path)
-            .env("XH_PLUGIN", "auth")
+        AuthPlugin {
+            plugin_path,
+            auth,
+            is_auth_sign,
+        }
+    }
+
+    pub fn exec(&self, request: &mut Request) -> Result<()> {
+        let mut body_base64 = None;
+        if let Some(body) = request.body_mut() {
+            let body = body.buffer()?;
+            body_base64 = Some(base64_standard.encode(body));
+        }
+        let plugin_input = if !self.is_auth_sign {
+            PluginInput::Auth {
+                url: request.url().as_str(),
+                auth: &self.auth,
+            }
+        } else {
+            PluginInput::AuthSign {
+                method: request.method().as_str(),
+                url: request.url().as_str(),
+                headers: &request
+                    .headers()
+                    .iter()
+                    .map(|(name, value)| {
+                        Ok(Header {
+                            name: name.to_string(),
+                            value: value.to_str()?.into(),
+                        })
+                    })
+                    .collect::<Result<Vec<_>>>()?,
+                body_base64: body_base64.as_deref(),
+                auth: &self.auth,
+            }
+        };
+
+        log::debug!("Spawning plugin {:?}", self.plugin_path);
+        let mut child = process::Command::new(&self.plugin_path)
+            .env(
+                "XH_PLUGIN",
+                if !self.is_auth_sign {
+                    "auth"
+                } else {
+                    "auth-sign"
+                },
+            )
             .env("XH_VERSION", env!("CARGO_PKG_VERSION"))
             .stdin(process::Stdio::piped())
             .stdout(process::Stdio::piped())
             .spawn()
-            .map_err(|e| anyhow!("Unable to spawn plugin {:?}: {}", plugin_path, e))?;
+            .map_err(|e| anyhow!("Unable to spawn plugin {:?}: {}", self.plugin_path, e))?;
 
         let child_stdin = child.stdin.as_mut().unwrap();
         log::debug!("Writing to plugin's stdin");
@@ -205,14 +254,15 @@ impl AuthPlugin {
             log::debug!("Unknown {key:?} key received from plugin");
         }
 
-        Ok(AuthPlugin {
-            headers: plugin_output
-                .add_headers
-                .unwrap_or_default()
-                .iter()
-                .map(|Header { name, value }| Ok((name.try_into()?, value.try_into()?)))
-                .collect::<Result<HeaderMap>>()?,
-        })
+        let headers = plugin_output
+            .add_headers
+            .unwrap_or_default()
+            .iter()
+            .map(|Header { name, value }| Ok((name.try_into()?, value.try_into()?)))
+            .collect::<Result<HeaderMap>>()?;
+        request.headers_mut().extend(headers);
+
+        Ok(())
     }
 }
 

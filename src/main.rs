@@ -191,6 +191,7 @@ fn run(args: Cli) -> Result<ExitCode> {
     let mut failure_code = None;
     let mut resume: Option<u64> = None;
     let mut auth = None;
+    let mut auth_plugin = None;
     let mut save_auth_in_session = true;
 
     let verify = args.verify.unwrap_or_else(|| {
@@ -532,11 +533,11 @@ fn run(args: Cli) -> Result<ExitCode> {
 
         let auth_type = args.auth_type.unwrap_or_default();
         if let Some(name) = args.auth_plugin {
-            auth = Some(Auth::Plugin(AuthPlugin::exec(
+            auth_plugin = Some(AuthPlugin::new(
                 name,
-                url.to_string(),
                 args.auth.into_iter().map(|s| s.to_string()).collect(),
-            )?));
+                args.is_auth_sign,
+            ));
             save_auth_in_session = false;
         } else if let Some(auth_from_arg) = args.auth.last() {
             auth = Some(Auth::from_str(
@@ -566,7 +567,6 @@ fn run(args: Cli) -> Result<ExitCode> {
                 }
                 Auth::Bearer(token) => request_builder.bearer_auth(token),
                 Auth::Digest(..) => request_builder,
-                Auth::Plugin(auth_plugin) => request_builder.headers(auth_plugin.headers.clone()),
             }
         }
 
@@ -595,6 +595,10 @@ fn run(args: Cli) -> Result<ExitCode> {
 
         for header in &headers_to_unset {
             request.headers_mut().remove(header);
+        }
+
+        if let Some(auth_plugin) = auth_plugin {
+            auth_plugin.exec(&mut request)?;
         }
 
         #[cfg(not(feature = "http-message-signatures"))]

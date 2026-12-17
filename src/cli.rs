@@ -255,19 +255,48 @@ Example: --print=Hb"
     ///
     /// The plugin receives request url and --auth values via stdin:
     ///
+    ///  ```json
     /// { "url": "http://example.org/api/v1/hello", "auth": [] }
+    /// ```
     ///
     /// It can either output headers to add via stdout:
     ///
+    /// ```json
     /// { "add_headers": [{ "name": "x-signature", "value": "12345678" }] }
+    /// ```
     ///
     /// or exit with non-zero code and optionally output error message via stdout:
     ///
+    /// ```json
     /// { "error_message": "-a/--auth cannot be used with plugin-token" }
+    /// ```
+    ///
+    /// "XH_PLUGIN=auth" and "XH_VERSION=X.Y.Z" are passed to plugin as environment variables.
     ///
     /// Example: --auth-plugin=x99 --auth=id:pluto --auth=scope:read
     #[clap(long, value_name = "PLUGIN")]
     pub auth_plugin: Option<OsString>,
+
+    // Sign request using a custom auth plugin.
+    //
+    // Similar to --auth-sign but includes method, headers and body_base64 in values passed
+    // to plugin via stdin. "XH_PLUGIN=auth-sign" is passed to plugin as environment variable.
+    //
+    // ```json
+    //  {
+    //    "method": "POST",
+    //    "url": "http://example.org/api/v1/hello",
+    //    "headers": [
+    //      { "name": "content-type", "value": "application/json" }
+    //    ],
+    //    "body_base64": "eyJoZWxsbyI6IndvcmxkIn0="
+    //  }
+    // ```
+    #[clap(long, value_name = "PLUGIN")]
+    pub auth_sign_plugin: Option<OsString>,
+
+    #[clap(skip)]
+    pub is_auth_sign: bool,
 
     /// Authenticate as USER with PASS (-A basic|digest) or with TOKEN (-A bearer).
     ///
@@ -672,6 +701,12 @@ impl Cli {
             self.is_session_read_only = true;
             self.session = mem::take(&mut self.session_read_only);
         }
+
+        if self.auth_sign_plugin.is_some() {
+            self.is_auth_sign = true;
+            self.auth_plugin = mem::take(&mut self.auth_sign_plugin);
+        }
+
         Ok(())
     }
 
