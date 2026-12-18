@@ -292,7 +292,7 @@ Example: --print=Hb"
     //    "body_base64": "eyJoZWxsbyI6IndvcmxkIn0="
     //  }
     // ```
-    #[clap(long, value_name = "PLUGIN")]
+    #[clap(long, value_name = "PLUGIN", conflicts_with = "auth_plugin")]
     pub auth_sign_plugin: Option<OsString>,
 
     #[clap(skip)]
