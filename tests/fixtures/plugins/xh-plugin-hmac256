@@ -11,11 +11,11 @@ if os.environ.get("XH_PLUGIN") != "auth-sign":
     print(
         json.dumps(
             {
-                "error_message": "--auth-plugin cannot be used xh-plugin-hmac256. Use --auth-sign-plugin instead"
+                "error_message": "--auth-plugin cannot be used with xh-plugin-hmac256. Use --auth-sign-plugin instead"
             }
         )
     )
-    exit(1)
+    sys.exit(1)
 
 stdin_data = json.loads(sys.stdin.read())
 

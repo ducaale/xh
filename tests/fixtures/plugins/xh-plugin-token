@@ -9,11 +9,11 @@ if os.environ.get("XH_PLUGIN") != "auth":
     print(
         json.dumps(
             {
-                "error_message": "--auth-sign-plugin cannot be used xh-plugin-token. Use --auth-plugin instead"
+                "error_message": "--auth-sign-plugin cannot be used with xh-plugin-token. Use --auth-plugin instead"
             }
         )
     )
-    exit(1)
+    sys.exit(1)
 
 stdin_data = json.loads(sys.stdin.read())
 
@@ -25,7 +25,7 @@ if len(stdin_data["auth"]) > 0:
     print(
         json.dumps({"error_message": "-a/--auth cannot be used with xh-plugin-token"})
     )
-    exit(1)
+    sys.exit(1)
 
 url = urlparse(stdin_data["url"])
 
