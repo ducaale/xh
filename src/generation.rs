@@ -25,16 +25,7 @@ pub fn generate(bin_name: &str, generate: Generate) {
             clap_complete::generate(Shell::Fish, &mut app, bin_name, &mut buf);
             let mut stdout = io::stdout();
             // Based on https://github.com/fish-shell/fish-shell/blob/1e61e6492db879ba6c32013f901d84b067ca22eb/share/completions/curl.fish#L1-L6
-            let preamble = format!(
-                r#"# Complete paths after @ in options:
-function __{bin_name}_complete_data
-    string match -qr '^(?<prefix>.*@)(?<path>.*)' -- (commandline -ct)
-    printf '%s\n' -- $prefix(__fish_complete_path $path)
-end
-complete -c {bin_name} -n 'string match -qr "@" -- (commandline -ct)' -kxa "(__{bin_name}_complete_data)"
-
-"#,
-            );
+            let preamble = fish_preamble(bin_name);
             stdout.write_all(preamble.as_bytes()).unwrap();
             stdout.write_all(&buf).unwrap();
         }
@@ -54,6 +45,20 @@ complete -c {bin_name} -n 'string match -qr "@" -- (commandline -ct)' -kxa "(__{
             generate_markdown(&mut app);
         }
     }
+}
+
+fn fish_preamble(bin_name: &str) -> String {
+    format!(
+        r#"# Complete paths after @ in options:
+function __{bin_name}_complete_data
+    string match -qr '^(?<prefix>.*@)(?<path>.*)' -- (commandline -ct)
+    printf '%s\n' -- $prefix(__fish_complete_path $path)
+end
+complete -c {bin_name} -f
+complete -c {bin_name} -n 'string match -qr "@" -- (commandline -ct)' -kxa "(__{bin_name}_complete_data)"
+
+"#,
+    )
 }
 
 fn generate_markdown(app: &mut clap::Command) {
@@ -367,6 +372,12 @@ fn parse_help(body: &str) -> Vec<ParsedHelp<'_>> {
 mod tests {
     use super::*;
     use indoc::indoc;
+
+    #[test]
+    fn fish_completion_disables_default_file_completion() {
+        let preamble = fish_preamble("xh");
+        assert!(preamble.lines().any(|line| line == "complete -c xh -f"));
+    }
 
     #[test]
     fn parse_help_with_definition() {
