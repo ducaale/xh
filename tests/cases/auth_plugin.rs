@@ -112,16 +112,16 @@ fn can_parse_error_from_plugin() {
 }
 
 #[test]
-fn generate_signature_from_body() {
+fn generate_signature_from_request() {
     get_command()
         .env("PATH", path_with_plugins_dir())
         .args([
             ":",
             "--offline",
             if cfg!(windows) {
-                "--auth-sign-plugin=hmac256.cmd"
+                "--auth-sign-plugin=hmac.cmd"
             } else {
-                "--auth-sign-plugin=hmac256"
+                "--auth-sign-plugin=hmac"
             },
             "--auth=123456",
             "hello=world",
@@ -136,7 +136,7 @@ fn generate_signature_from_body() {
             Content-Type: application/json
             Host: http.mock
             User-Agent: xh/0.0.0 (test mode)
-            X-Signature: af96906743949248f47e5cc5f5bab43b9e59f624740c975d40733822b8b1452f
+            X-Signature: 4aef7d155e1281ef8f09dcaee03327815ddc631db45358222c2f792ff2dab664
 
             {
                 "hello": "world"

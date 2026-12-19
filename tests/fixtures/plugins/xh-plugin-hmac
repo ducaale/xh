@@ -1,0 +1,45 @@
+#!/usr/bin/env python
+
+import hashlib
+import hmac
+import json
+import os
+import sys
+from urllib.parse import urlparse
+
+if os.environ.get("XH_PLUGIN") != "auth-sign":
+    print(
+        json.dumps(
+            {
+                "error_message": "--auth-plugin cannot be used with xh-plugin-hmac. Use --auth-sign-plugin instead"
+            }
+        )
+    )
+    sys.exit(1)
+
+stdin_data = json.loads(sys.stdin.read())
+
+# extra assertion for testing purposes. Do not copy!!
+assert set(stdin_data.keys()) == {"method", "url", "headers", "body_base64", "auth"}
+# end
+
+path = urlparse(stdin_data["url"]).path
+method = stdin_data["method"]
+body_base64 = stdin_data["body_base64"]
+secret = stdin_data["auth"][0]
+
+content_type = ""
+for header in stdin_data["headers"]:
+    if header["name"].lower() == "content-type":
+        content_type = header["value"]
+        break
+
+# loosely based on https://github.com/guardian/httpie-hmac-auth
+string_to_sign = f"{method}\n{body_base64}\n{content_type}\n{path}"
+signature = hmac.new(
+    secret.encode("utf8"), string_to_sign.encode("utf8"), hashlib.sha256
+).hexdigest()
+
+output = {"add_headers": [{"name": "x-signature", "value": signature}]}
+
+print(json.dumps(output))
