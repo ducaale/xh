@@ -37,7 +37,7 @@ use hyper::header::CONTENT_ENCODING;
 use redirect::RedirectFollower;
 use reqwest::blocking::{Body as ReqwestBody, Client};
 use reqwest::header::{
-    ACCEPT, ACCEPT_ENCODING, CONNECTION, CONTENT_TYPE, COOKIE, HeaderValue, RANGE, USER_AGENT,
+    ACCEPT, ACCEPT_ENCODING, CONNECTION, CONTENT_TYPE, COOKIE, HOST, HeaderValue, RANGE, USER_AGENT,
 };
 use reqwest::tls;
 use url::Host;
@@ -63,6 +63,13 @@ fn get_user_agent() -> &'static str {
     } else {
         concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION"))
     }
+}
+
+fn should_force_http1_for_host_header(
+    has_host_header: bool,
+    http_version: Option<&HttpVersion>,
+) -> bool {
+    has_host_header && http_version.is_none()
 }
 
 fn main() -> ExitCode {
@@ -108,6 +115,16 @@ fn run(args: Cli) -> Result<ExitCode> {
     }
 
     let (mut headers, headers_to_unset) = args.request_items.headers()?;
+    // HTTP/2 derives :authority from the URL. Sending a different Host header
+    // alongside it causes a protocol error in hyper. HTTP/1.1 supports this
+    // virtual-hosting pattern, so preserve the requested Host header there.
+    let host_header_requires_http1 =
+        should_force_http1_for_host_header(headers.contains_key(HOST), args.http_version.as_ref());
+    let http_version = if host_header_requires_http1 {
+        Some(HttpVersion::Http11)
+    } else {
+        args.http_version
+    };
     let url = url_with_query(args.url, &args.request_items.query()?);
     log::debug!("Complete URL: {url}");
 
@@ -283,7 +300,7 @@ fn run(args: Cli) -> Result<ExitCode> {
         }?);
     }
 
-    client = match args.http_version {
+    client = match http_version {
         Some(HttpVersion::Http10 | HttpVersion::Http11) => client.http1_only(),
         Some(HttpVersion::Http2PriorKnowledge) => client.http2_prior_knowledge(),
         Some(HttpVersion::Http2) => client,
@@ -434,14 +451,14 @@ fn run(args: Cli) -> Result<ExitCode> {
             .header(USER_AGENT, get_user_agent());
 
         if matches!(
-            args.http_version,
+            http_version,
             Some(HttpVersion::Http10) | Some(HttpVersion::Http11) | None
         ) {
             request_builder =
                 request_builder.header(CONNECTION, HeaderValue::from_static("keep-alive"));
         }
 
-        request_builder = match args.http_version {
+        request_builder = match http_version {
             Some(HttpVersion::Http10) => request_builder.version(reqwest::Version::HTTP_10),
             Some(HttpVersion::Http11) => request_builder.version(reqwest::Version::HTTP_11),
             Some(HttpVersion::Http2 | HttpVersion::Http2PriorKnowledge) => {
@@ -801,5 +818,20 @@ fn setup_backtraces() {
     // SAFETY: No other threads are running at this time.
     unsafe {
         std::env::set_var("RUST_BACKTRACE", "1");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn custom_host_header_uses_http1_by_default() {
+        assert!(should_force_http1_for_host_header(true, None));
+        assert!(!should_force_http1_for_host_header(false, None,));
+        assert!(!should_force_http1_for_host_header(
+            true,
+            Some(&HttpVersion::Http2),
+        ));
     }
 }
