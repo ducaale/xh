@@ -289,7 +289,8 @@ Example: --print=Hb"
     //    "headers": [
     //      { "name": "content-type", "value": "application/json" }
     //    ],
-    //    "body_base64": "eyJoZWxsbyI6IndvcmxkIn0="
+    //    "body_base64": "eyJoZWxsbyI6IndvcmxkIn0=",
+    //    "auth": []
     //  }
     // ```
     #[clap(long, value_name = "PLUGIN", conflicts_with = "auth_plugin")]
