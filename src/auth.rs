@@ -172,16 +172,16 @@ impl AuthPlugin {
 
     pub fn exec(&self, request: &mut Request) -> Result<()> {
         let mut body_base64 = None;
-        if let Some(body) = request.body_mut() {
-            let body = body.buffer()?;
-            body_base64 = Some(base64_standard.encode(body));
-        }
         let plugin_input = if !self.is_auth_sign {
             PluginInput::Auth {
                 url: request.url().as_str(),
                 auth: &self.auth,
             }
         } else {
+            if let Some(body) = request.body_mut() {
+                let body = body.buffer()?;
+                body_base64 = Some(base64_standard.encode(body));
+            }
             PluginInput::AuthSign {
                 method: request.method().as_str(),
                 url: request.url().as_str(),
