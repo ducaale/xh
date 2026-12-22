@@ -49,12 +49,11 @@ pub fn get_compression_type(headers: &HeaderMap) -> Option<CompressionType> {
             .find_map(|value| value.to_str().ok().and_then(|value| value.parse().ok()));
     }
 
-    if compression_type.is_some() {
-        if let Some(content_length) = headers.get(CONTENT_LENGTH) {
-            if content_length == "0" {
-                return None;
-            }
-        }
+    if compression_type.is_some()
+        && let Some(content_length) = headers.get(CONTENT_LENGTH)
+        && content_length == "0"
+    {
+        return None;
     }
 
     compression_type

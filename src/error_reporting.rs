@@ -61,10 +61,10 @@ fn format_rustls_error(err: &anyhow::Error) -> Option<String> {
 }
 
 pub(crate) fn exit_code(err: &anyhow::Error) -> ExitCode {
-    if let Some(err) = err.downcast_ref::<reqwest::Error>() {
-        if err.is_timeout() {
-            return ExitCode::from(2);
-        }
+    if let Some(err) = err.downcast_ref::<reqwest::Error>()
+        && err.is_timeout()
+    {
+        return ExitCode::from(2);
     }
 
     if err

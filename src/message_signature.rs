@@ -249,33 +249,33 @@ fn build_signing_key(
         return build_signing_key_with_algorithm(key_material, key_id, &algorithm);
     }
 
-    if let Ok(pem) = std::str::from_utf8(key_material) {
-        if pem.contains("-----BEGIN") {
-            if let Some(secret) = parse_pem_secret_key(
-                pem,
-                &[
-                    AlgorithmName::Ed25519,
-                    AlgorithmName::EcdsaP256Sha256,
-                    AlgorithmName::EcdsaP384Sha384,
-                ],
-            ) {
-                let alg = secret.alg();
-                return Ok((MessageSigningKey::Secret(secret, key_id.to_string()), alg));
-            }
-            if parse_pem_secret_key(
-                pem,
-                &[AlgorithmName::RsaV1_5Sha256, AlgorithmName::RsaPssSha512],
-            )
-            .is_some()
-            {
-                bail!(
-                    "message-signature: RSA private keys require an explicit algorithm. Use --unstable-m-sig-alg=rsa-v1_5-sha256 or --unstable-m-sig-alg=rsa-pss-sha512"
-                );
-            }
+    if let Ok(pem) = std::str::from_utf8(key_material)
+        && pem.contains("-----BEGIN")
+    {
+        if let Some(secret) = parse_pem_secret_key(
+            pem,
+            &[
+                AlgorithmName::Ed25519,
+                AlgorithmName::EcdsaP256Sha256,
+                AlgorithmName::EcdsaP384Sha384,
+            ],
+        ) {
+            let alg = secret.alg();
+            return Ok((MessageSigningKey::Secret(secret, key_id.to_string()), alg));
+        }
+        if parse_pem_secret_key(
+            pem,
+            &[AlgorithmName::RsaV1_5Sha256, AlgorithmName::RsaPssSha512],
+        )
+        .is_some()
+        {
             bail!(
-                "message-signature: Failed to parse PEM private key. Supported algorithms: ed25519, ecdsa-p256-sha256, ecdsa-p384-sha384, rsa-v1_5-sha256, rsa-pss-sha512"
+                "message-signature: RSA private keys require an explicit algorithm. Use --unstable-m-sig-alg=rsa-v1_5-sha256 or --unstable-m-sig-alg=rsa-pss-sha512"
             );
         }
+        bail!(
+            "message-signature: Failed to parse PEM private key. Supported algorithms: ed25519, ecdsa-p256-sha256, ecdsa-p384-sha384, rsa-v1_5-sha256, rsa-pss-sha512"
+        );
     }
 
     build_hmac_signing_key(key_material, key_id)
@@ -340,6 +340,7 @@ fn parse_pem_secret_key(pem: &str, algorithms: &[AlgorithmName]) -> Option<Secre
     None
 }
 
+#[allow(clippy::large_enum_variant)]
 enum MessageSigningKey {
     Secret(SecretKey, String),
     Shared(SharedKey, String),
