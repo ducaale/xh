@@ -11,9 +11,10 @@ pub fn parse_filename_from_content_disposition(content_disposition: &str) -> Opt
     // First try to find filename* parameter
     for part in parts.iter() {
         if let Some(value) = part.strip_prefix("filename*=")
-            && let Some(filename) = parse_encoded_filename(value) {
-                return Some(filename);
-            }
+            && let Some(filename) = parse_encoded_filename(value)
+        {
+            return Some(filename);
+        }
     }
 
     // If filename* is not found or parsing failed, try regular filename parameter

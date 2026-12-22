@@ -196,10 +196,11 @@ fn rsplit_once_any<'a>(
     let mut best = 0;
     for &delim in delimiters {
         if let Some(pos) = text.rfind(delim)
-            && pos >= best {
-                best = pos;
-                res = Some((&text[..pos], delim, &text[pos + delim.len()..]));
-            }
+            && pos >= best
+        {
+            best = pos;
+            res = Some((&text[..pos], delim, &text[pos + delim.len()..]));
+        }
     }
     res
 }
