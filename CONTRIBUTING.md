@@ -12,9 +12,13 @@ Thank you for your interest in xh!
 
         - Run `xh` with `--debug` and post the output. (Make sure you redact any secrets.)
 
+        - Try the same thing with `curl` (or another tool/library) for comparison.
+
     - Anything confusing might count as a bug.
 
         - Even if it's technically correct.
+
+    - Explain why the bug matters (to you or in general). This makes it more likely to get fixed.
 
 - Feature requests are welcome.
 
@@ -60,7 +64,7 @@ Thank you for your interest in xh!
 
 ### Allowed
 
-- Using LLMs to review code.
+- Using LLMs to review code locally.
 
 - Using LLMs to find bugs.
 
@@ -68,7 +72,7 @@ Thank you for your interest in xh!
 
 - Using LLMs for research.
 
-**Keep your own judgment.** Don't report anything you don't understand.
+**Keep your own judgment.** Don't report anything you don't understand. Beware of mistakes and outdated knowledge.
 
 ## Design notes
 
@@ -92,4 +96,6 @@ Thank you for your interest in xh!
 
         - curl is often sloppy but less sloppy than HTTPie.
 
-    - See also: web browsers, `wget`, `reqwest`/`hyper`, other HTTP libraries.
+    - See also: RFCs, web browsers, `wget`, `reqwest`/`hyper`, other HTTP libraries.
+
+    - (This is a great opportunity to learn!)
