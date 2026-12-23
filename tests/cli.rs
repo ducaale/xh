@@ -1482,6 +1482,7 @@ fn good_tls_version_nativetls() {
         .success();
 }
 
+#[cfg(all(feature = "online-tests", feature = "badssl-tests"))]
 #[test]
 fn bad_tls_version() {
     get_command()
@@ -1491,7 +1492,11 @@ fn bad_tls_version() {
         .failure();
 }
 
-#[cfg(feature = "native-tls")]
+#[cfg(all(
+    feature = "native-tls",
+    feature = "online-tests",
+    feature = "badssl-tests"
+))]
 #[test]
 fn bad_tls_version_nativetls() {
     get_command()
