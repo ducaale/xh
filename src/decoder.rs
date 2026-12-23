@@ -225,7 +225,7 @@ enum ZstdDecoderState {
 impl<R: Read> LazyZstdDecoder<R> {
     fn new(reader: R) -> Self {
         let mut decoder = FrameDecoder::new();
-        // match max zstd window allowed in browsers
+        // match max zstd window allowed in browsers (RFC 9659)
         decoder.set_max_window_size(8 * 1024 * 1024);
         Self {
             reader: BufReader::new(reader),
