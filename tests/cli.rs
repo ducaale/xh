@@ -1245,7 +1245,7 @@ fn proxy_multiple_valid_proxies() {
 }
 
 // temporarily disabled for builds not using rustls
-#[cfg(all(feature = "online-tests", feature = "rustls"))]
+#[cfg(all(feature = "online-tests", feature = "badssl-tests", feature = "rustls"))]
 #[test]
 fn verify_default_yes() {
     use predicates::boolean::PredicateBooleanExt;
@@ -1264,7 +1264,7 @@ fn verify_default_yes() {
 }
 
 // temporarily disabled for builds not using rustls
-#[cfg(all(feature = "online-tests", feature = "rustls"))]
+#[cfg(all(feature = "online-tests", feature = "badssl-tests", feature = "rustls"))]
 #[test]
 fn verify_explicit_yes() {
     use predicates::boolean::PredicateBooleanExt;
@@ -1282,7 +1282,7 @@ fn verify_explicit_yes() {
         );
 }
 
-#[cfg(feature = "online-tests")]
+#[cfg(all(feature = "online-tests", feature = "badssl-tests"))]
 #[test]
 fn verify_no() {
     get_command()
@@ -1293,7 +1293,7 @@ fn verify_no() {
         .stderr(predicates::str::is_empty());
 }
 
-#[cfg(all(feature = "rustls", feature = "online-tests"))]
+#[cfg(all(feature = "rustls", feature = "online-tests", feature = "badssl-tests"))]
 #[test]
 fn verify_valid_file() {
     get_command()
@@ -1308,7 +1308,11 @@ fn verify_valid_file() {
 
 // This test may fail if https://github.com/seanmonstar/reqwest/issues/1260 is fixed
 // If that happens make sure to remove the warning, not just this test
-#[cfg(all(feature = "native-tls", feature = "online-tests"))]
+#[cfg(all(
+    feature = "native-tls",
+    feature = "online-tests",
+    feature = "badssl-tests"
+))]
 #[test]
 fn verify_valid_file_native_tls() {
     get_command()
@@ -1319,7 +1323,7 @@ fn verify_valid_file_native_tls() {
         .stderr(contains("Custom CA bundles with native-tls are broken"));
 }
 
-#[cfg(feature = "online-tests")]
+#[cfg(all(feature = "online-tests", feature = "badssl-tests"))]
 #[test]
 fn cert_without_key() {
     get_command()
@@ -1334,6 +1338,7 @@ fn cert_without_key() {
 #[cfg(all(
     feature = "rustls",
     feature = "online-tests",
+    feature = "badssl-tests",
     not(target_os = "macos"),
     not(target_os = "windows")
 ))]
@@ -1399,7 +1404,7 @@ fn use_ipv6() {
         .stderr(predicates::str::is_empty());
 }
 
-#[cfg(feature = "online-tests")]
+#[cfg(all(feature = "online-tests", feature = "badssl-tests"))]
 #[ignore = "certificate expired (I think)"]
 #[test]
 fn cert_with_key() {
@@ -1414,7 +1419,11 @@ fn cert_with_key() {
         .stderr(predicates::str::is_empty());
 }
 
-#[cfg(all(feature = "native-tls", feature = "online-tests"))]
+#[cfg(all(
+    feature = "native-tls",
+    feature = "online-tests",
+    feature = "badssl-tests"
+))]
 #[test]
 fn cert_with_key_native_tls() {
     get_command()
@@ -1448,7 +1457,7 @@ fn native_tls_works() {
         .success();
 }
 
-#[cfg(feature = "online-tests")]
+#[cfg(all(feature = "online-tests", feature = "badssl-tests"))]
 #[test]
 fn good_tls_version() {
     get_command()
@@ -1458,7 +1467,11 @@ fn good_tls_version() {
         .success();
 }
 
-#[cfg(all(feature = "native-tls", feature = "online-tests"))]
+#[cfg(all(
+    feature = "native-tls",
+    feature = "online-tests",
+    feature = "badssl-tests"
+))]
 #[test]
 fn good_tls_version_nativetls() {
     get_command()
