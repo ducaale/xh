@@ -1502,20 +1502,6 @@ fn bad_tls_version_nativetls() {
         .failure();
 }
 
-#[cfg(feature = "native-tls")]
-#[ignore = "should be removed since native-tls now supports TLS 1.3"]
-#[test]
-fn unsupported_tls_version_nativetls() {
-    get_command()
-        .arg("--ssl=tls1.3")
-        .arg("--native-tls")
-        .arg("https://example.org")
-        .assert()
-        .failure()
-        .stderr(contains("invalid minimum TLS version"))
-        .stderr(contains("running without the --native-tls"));
-}
-
 #[cfg(feature = "rustls")]
 #[test]
 fn unsupported_tls_version_rustls() {
