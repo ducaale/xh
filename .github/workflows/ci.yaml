@@ -13,6 +13,7 @@ jobs:
     runs-on: ${{ matrix.job.os }}
     timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
         job:
           - target: x86_64-unknown-linux-gnu
