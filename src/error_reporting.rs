@@ -13,6 +13,37 @@ pub(crate) fn additional_messages(err: &anyhow::Error, native_tls: bool) -> Vec<
     msgs
 }
 
+#[cfg(feature = "rustls")]
+fn format_duration(duration: std::time::Duration) -> String {
+    let secs = duration.as_secs();
+    let days = secs / 86_400;
+    let hours = secs % 86_400 / 3_600;
+    let minutes = secs % 3_600 / 60;
+    let seconds = secs % 60;
+    let millis = duration.subsec_millis();
+
+    let mut parts = Vec::new();
+    if days > 0 {
+        parts.push(format!("{days}d"));
+    }
+    if hours > 0 {
+        parts.push(format!("{hours}h"));
+    }
+    if minutes > 0 {
+        parts.push(format!("{minutes}m"));
+    }
+    if seconds > 0 || millis > 0 || parts.is_empty() {
+        let seconds = if millis > 0 {
+            let fraction = format!("{millis:03}");
+            format!("{seconds}.{}", fraction.trim_end_matches('0'))
+        } else {
+            seconds.to_string()
+        };
+        parts.push(format!("{seconds}s"));
+    }
+    parts.join(" ")
+}
+
 /// Format certificate expired/not valid yet messages. By default these print
 /// human-unfriendly Unix timestamps.
 ///
@@ -21,7 +52,6 @@ pub(crate) fn additional_messages(err: &anyhow::Error, native_tls: bool) -> Vec<
 /// Note this only works on platforms where rustls-platform-verifier uses webpki for verification.
 #[cfg(feature = "rustls")]
 fn format_rustls_error(err: &anyhow::Error) -> Option<String> {
-    use humantime::format_duration;
     use rustls::CertificateError;
     use rustls::pki_types::UnixTime;
     use time::OffsetDateTime;
@@ -75,4 +105,28 @@ pub(crate) fn exit_code(err: &anyhow::Error) -> ExitCode {
     }
 
     ExitCode::FAILURE
+}
+
+#[cfg(all(test, feature = "rustls"))]
+mod tests {
+    use super::format_duration;
+    use std::time::Duration;
+
+    #[test]
+    fn format_duration_keeps_meaningful_units() {
+        assert_eq!(format_duration(Duration::ZERO), "0s");
+        assert_eq!(format_duration(Duration::from_secs(90)), "1m 30s");
+        assert_eq!(
+            format_duration(Duration::from_secs(86_400 + 3_600 + 120 + 5)),
+            "1d 1h 2m 5s"
+        );
+    }
+
+    #[test]
+    fn format_duration_preserves_fractional_seconds() {
+        assert_eq!(format_duration(Duration::from_millis(1_500)), "1.5s");
+        assert_eq!(format_duration(Duration::from_millis(250)), "0.25s");
+        assert_eq!(format_duration(Duration::from_millis(123_450)), "2m 3.45s");
+        assert_eq!(format_duration(Duration::from_millis(10_001)), "10.001s");
+    }
 }
