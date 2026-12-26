@@ -1,15 +1,22 @@
-use std::io;
+use std::collections::HashMap;
+use std::ffi::OsString;
+use std::io::{self, Write};
+use std::path::PathBuf;
+use std::process;
 
-use anyhow::Result;
+use anyhow::{Context as _, Result, anyhow};
+use base64::{Engine as _, engine::general_purpose::STANDARD as base64_standard};
 use regex_lite::Regex;
 use reqwest::StatusCode;
 use reqwest::blocking::{Request, Response};
-use reqwest::header::{AUTHORIZATION, HeaderValue, WWW_AUTHENTICATE};
+use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue, WWW_AUTHENTICATE};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::cli::AuthType;
 use crate::middleware::{Context, Middleware};
 use crate::netrc;
-use crate::utils::clone_request;
+use crate::utils::{clone_request, is_path};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Auth {
@@ -101,6 +108,161 @@ impl Middleware for DigestAuthMiddleware<'_> {
             }
             _ => Ok(response),
         }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+enum PluginInput<'a> {
+    Auth {
+        url: &'a str,
+        auth: &'a [String],
+    },
+    AuthSign {
+        method: &'a str,
+        url: &'a str,
+        headers: &'a [Header],
+        body_base64: Option<&'a str>,
+        auth: &'a [String],
+    },
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Header {
+    name: String,
+    value: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct PluginResponse {
+    add_headers: Option<Vec<Header>>,
+
+    #[serde(flatten)]
+    extra: HashMap<String, Value>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PluginResponseErr {
+    error_message: String,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct AuthPlugin {
+    plugin_path: PathBuf,
+    auth: Vec<String>,
+    is_auth_sign: bool,
+}
+
+impl AuthPlugin {
+    pub fn new(name_or_path: OsString, auth: Vec<String>, is_auth_sign: bool) -> Self {
+        let mut name_with_prefix = OsString::from("xh-plugin-");
+        let plugin_path = std::path::PathBuf::from(if is_path(&name_or_path) {
+            &name_or_path
+        } else {
+            name_with_prefix.push(&name_or_path);
+            &name_with_prefix
+        });
+
+        AuthPlugin {
+            plugin_path,
+            auth,
+            is_auth_sign,
+        }
+    }
+
+    pub fn exec(&self, request: &mut Request) -> Result<()> {
+        let mut body_base64 = None;
+        let plugin_input = if !self.is_auth_sign {
+            PluginInput::Auth {
+                url: request.url().as_str(),
+                auth: &self.auth,
+            }
+        } else {
+            if let Some(body) = request.body_mut() {
+                let body = body.buffer()?;
+                body_base64 = Some(base64_standard.encode(body));
+            }
+            PluginInput::AuthSign {
+                method: request.method().as_str(),
+                url: request.url().as_str(),
+                headers: &request
+                    .headers()
+                    .iter()
+                    .map(|(name, value)| {
+                        Ok(Header {
+                            name: name.to_string(),
+                            value: value.to_str()?.into(),
+                        })
+                    })
+                    .collect::<Result<Vec<_>>>()?,
+                body_base64: body_base64.as_deref(),
+                auth: &self.auth,
+            }
+        };
+
+        log::debug!("Spawning plugin {:?}", self.plugin_path);
+        let mut child = process::Command::new(&self.plugin_path)
+            .env(
+                "XH_PLUGIN",
+                if !self.is_auth_sign {
+                    "auth"
+                } else {
+                    "auth-sign"
+                },
+            )
+            .env("XH_VERSION", env!("CARGO_PKG_VERSION"))
+            .stdin(process::Stdio::piped())
+            .stdout(process::Stdio::piped())
+            .spawn()
+            .map_err(|e| anyhow!("Unable to spawn plugin {:?}: {}", self.plugin_path, e))?;
+
+        let child_stdin = child.stdin.as_mut().unwrap();
+        log::debug!("Writing to plugin's stdin");
+        child_stdin.write_all(&serde_json::to_vec(&plugin_input)?)?;
+
+        let output = child
+            .wait_with_output()
+            .context("Failed to wait for plugin output")?;
+
+        if !output.status.success() {
+            if let Ok(PluginResponseErr { error_message }) = serde_json::from_slice(&output.stdout)
+            {
+                return Err(anyhow!(error_message));
+            } else {
+                log::debug!(
+                    "Failed to parse plugin output: {:?}",
+                    String::from_utf8_lossy(&output.stdout),
+                )
+            }
+            if let Some(code) = output.status.code() {
+                return Err(anyhow!("Plugin exited with exit code {}", code,));
+            } else {
+                // Usually means termination by a signal
+                return Err(anyhow!("Plugin exited no exit code",));
+            }
+        }
+
+        let plugin_output =
+            serde_json::from_slice::<PluginResponse>(&output.stdout).with_context(|| {
+                format!(
+                    "Failed to parse plugin output: {:?}",
+                    String::from_utf8_lossy(&output.stdout),
+                )
+            })?;
+
+        for key in plugin_output.extra.keys() {
+            log::debug!("Unknown {key:?} key received from plugin");
+        }
+
+        let headers = plugin_output
+            .add_headers
+            .unwrap_or_default()
+            .iter()
+            .map(|Header { name, value }| Ok((name.try_into()?, value.try_into()?)))
+            .collect::<Result<HeaderMap>>()?;
+        request.headers_mut().extend(headers);
+
+        Ok(())
     }
 }
 
