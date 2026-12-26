@@ -60,7 +60,7 @@ sha2 = { version = "0.10", optional = true, default-features = false }
 
 # Enable logging in transitive dependencies.
 # The rustls version number should be kept in sync with hyper/reqwest.
-rustls = { version = "0.23.25", optional = true, default-features = false, features = ["logging"] }
+rustls = { version = "0.23.48", optional = true, default-features = false, features = ["logging", "prefer-post-quantum"] }
 tracing = { version = "0.1.41", default-features = false, features = ["log"] }
 percent-encoding = "2.3.1"
 sanitize-filename = "0.6.0"
