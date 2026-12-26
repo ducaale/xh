@@ -6,9 +6,8 @@ use std::str::FromStr;
 use brotli::Decompressor as BrotliDecoder;
 use flate2::read::{GzDecoder, ZlibDecoder};
 use reqwest::header::{CONTENT_ENCODING, CONTENT_LENGTH, HeaderMap, TRANSFER_ENCODING};
-use ruzstd::frame::ReadFrameHeaderError;
-use ruzstd::frame_decoder::FrameDecoderError;
-use ruzstd::{BlockDecodingStrategy, FrameDecoder};
+use ruzstd::decoding::errors::{FrameDecoderError, ReadFrameHeaderError};
+use ruzstd::decoding::{BlockDecodingStrategy, FrameDecoder};
 
 #[derive(Debug, Clone, Copy)]
 pub enum CompressionType {
@@ -225,9 +224,12 @@ enum ZstdDecoderState {
 
 impl<R: Read> LazyZstdDecoder<R> {
     fn new(reader: R) -> Self {
+        let mut decoder = FrameDecoder::new();
+        // match max zstd window allowed in browsers (RFC 9659)
+        decoder.set_max_window_size(8 * 1024 * 1024);
         Self {
             reader: BufReader::new(reader),
-            decoder: FrameDecoder::new(),
+            decoder,
             state: ZstdDecoderState::NeedFrame,
         }
     }
