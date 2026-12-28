@@ -264,14 +264,14 @@ impl RequestItems {
             match item {
                 RequestItem::HttpHeader(key, value) => {
                     let key = HeaderName::from_bytes(key.as_bytes())?;
-                    let value = HeaderValue::from_str(value)?;
+                    let value = HeaderValue::from_bytes(value.as_bytes())?;
                     headers_to_unset.remove(&key);
                     headers.append(key, value);
                 }
                 RequestItem::HttpHeaderFromFile(key, value) => {
                     let key = HeaderName::from_bytes(key.as_bytes())?;
                     let value = fs::read_to_string(expand_tilde(value))?;
-                    let value = HeaderValue::from_str(value.trim())?;
+                    let value = HeaderValue::from_bytes(value.trim().as_bytes())?;
                     headers_to_unset.remove(&key);
                     headers.append(key, value);
                 }

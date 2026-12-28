@@ -103,7 +103,10 @@ fn download_supplied_unicode_filename() {
     let dir = tempdir().unwrap();
     let server = server::http(|_req| async move {
         hyper::Response::builder()
-            .header("Content-Disposition", r#"attachment; filename="😀.bar""#)
+            .header(
+                "Content-Disposition",
+                r#"attachment; filename="😀.bar""#.as_bytes(),
+            )
             .body("file".into())
             .unwrap()
     });
