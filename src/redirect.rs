@@ -40,10 +40,10 @@ impl Middleware for RedirectFollower {
 
         while let Some(mut next_request) = get_next_request(request, &response) {
             redirects_seen += 1;
-            if let Some(max) = self.max_redirects {
-                if redirects_seen == max {
-                    return Err(TooManyRedirects { max_redirects: max }.into());
-                }
+            if let Some(max) = self.max_redirects
+                && redirects_seen == max
+            {
+                return Err(TooManyRedirects { max_redirects: max }.into());
             }
             #[cfg(feature = "http-message-signatures")]
             if let Some(signature) = &self.message_signature
