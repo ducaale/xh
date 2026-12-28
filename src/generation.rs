@@ -39,6 +39,8 @@ complete -c {bin_name} -n 'string match -qr "@" -- (commandline -ct)' -kxa "(__{
             stdout.write_all(&buf).unwrap();
         }
         Generate::CompleteNushell => {
+            // --generate doesn't require URL although nushell expects it to be always needed
+            app = app.mut_arg("raw_method_or_url", |b| b.required(false));
             clap_complete::generate(Nushell, &mut app, bin_name, &mut io::stdout());
         }
         Generate::CompletePowershell => {
