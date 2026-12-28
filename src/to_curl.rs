@@ -173,7 +173,7 @@ pub fn translate(args: Cli) -> Result<Command> {
         if num == 0 {
             cmd.arg("-1");
         } else {
-            cmd.arg(num.to_string());
+            cmd.arg((num - 1).to_string());
         }
     }
     if let Some(filename) = args.output {
