@@ -699,18 +699,19 @@ fn run(args: Cli) -> Result<ExitCode> {
                 });
             }
             if args.follow {
+                let maximum_redirects = args.max_redirects.filter(|a| *a > 0);
                 #[cfg(feature = "http-message-signatures")]
                 {
                     let message_signature = args.m_sig.has_key_pair().then_some(args.m_sig.clone());
 
                     client = client.with(RedirectFollower::new(
-                        args.max_redirects.unwrap_or(10),
+                        maximum_redirects.unwrap_or(10),
                         message_signature,
                     ));
                 }
                 #[cfg(not(feature = "http-message-signatures"))]
                 {
-                    client = client.with(RedirectFollower::new(args.max_redirects.unwrap_or(10)));
+                    client = client.with(RedirectFollower::new(maximum_redirects.unwrap_or(10)));
                 }
             }
             if let Some(Auth::Digest(username, password)) = &auth {
