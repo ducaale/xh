@@ -12,14 +12,14 @@ use crate::middleware::{Context, Middleware};
 use crate::utils::{HeaderValueExt, clone_request};
 
 pub struct RedirectFollower {
-    max_redirects: usize,
+    max_redirects: Option<usize>,
     #[cfg(feature = "http-message-signatures")]
     message_signature: Option<MessageSignature>,
 }
 
 impl RedirectFollower {
     pub fn new(
-        max_redirects: usize,
+        max_redirects: Option<usize>,
         #[cfg(feature = "http-message-signatures")] message_signature: Option<MessageSignature>,
     ) -> Self {
         RedirectFollower {
@@ -36,18 +36,15 @@ impl Middleware for RedirectFollower {
         // reqwest does *not* do this, it ignores 307/308 with a streaming body
         let mut request = clone_request(&mut first_request)?;
         let mut response = self.next(&mut ctx, first_request)?;
-        let mut remaining_redirects = self.max_redirects - 1;
+        let mut redirects_seen = 0;
 
         while let Some(mut next_request) = get_next_request(request, &response) {
-            if remaining_redirects > 0 {
-                remaining_redirects -= 1;
-            } else {
-                return Err(TooManyRedirects {
-                    max_redirects: self.max_redirects,
-                }
-                .into());
+            redirects_seen += 1;
+            if let Some(max) = self.max_redirects
+                && redirects_seen == max
+            {
+                return Err(TooManyRedirects { max_redirects: max }.into());
             }
-
             #[cfg(feature = "http-message-signatures")]
             if let Some(signature) = &self.message_signature
                 && let Some((key_id, key_material)) = signature.key_pair()
@@ -64,7 +61,7 @@ impl Middleware for RedirectFollower {
             }
 
             log::info!("Following redirect to {}", next_request.url());
-            log::trace!("Remaining redirects: {remaining_redirects}");
+            log::trace!("Redirects seen: {redirects_seen}");
             log::trace!("{next_request:#?}");
             self.print(&mut ctx, &mut response, &mut next_request)?;
             request = clone_request(&mut next_request)?;
