@@ -21,7 +21,6 @@ pub(crate) fn additional_messages(err: &anyhow::Error, native_tls: bool) -> Vec<
 /// Note this only works on platforms where rustls-platform-verifier uses webpki for verification.
 #[cfg(feature = "rustls")]
 fn format_rustls_error(err: &anyhow::Error) -> Option<String> {
-    use humantime::format_duration;
     use rustls::CertificateError;
     use rustls::pki_types::UnixTime;
     use time::OffsetDateTime;
@@ -43,7 +42,7 @@ fn format_rustls_error(err: &anyhow::Error) -> Option<String> {
         CertificateError::ExpiredContext { time, not_after } => {
             let time = conv_time(time)?;
             let not_after = conv_time(not_after)?;
-            let diff = format_duration((time - not_after).try_into().ok()?);
+            let diff = time - not_after;
             Some(format!(
                 "Certificate not valid after {not_after} ({diff} ago).",
             ))
@@ -51,7 +50,7 @@ fn format_rustls_error(err: &anyhow::Error) -> Option<String> {
         CertificateError::NotValidYetContext { time, not_before } => {
             let time = conv_time(time)?;
             let not_before = conv_time(not_before)?;
-            let diff = format_duration((not_before - time).try_into().ok()?);
+            let diff = not_before - time;
             Some(format!(
                 "Certificate not valid before {not_before} ({diff} from now).",
             ))
