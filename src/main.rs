@@ -711,8 +711,13 @@ fn run(args: Cli) -> Result<ExitCode> {
                 });
             }
             if args.follow {
+                let maximum_redirects = match args.max_redirects {
+                    None => Some(10),
+                    Some(0) => None,
+                    Some(n) => Some(n),
+                };
                 client = client.with(RedirectFollower::new(
-                    args.max_redirects.unwrap_or(10),
+                    maximum_redirects,
                     #[cfg(feature = "http-message-signatures")]
                     |mut request| {
                         if let Some((key_id, key_material)) = args.m_sig.key_pair() {

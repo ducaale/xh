@@ -1733,7 +1733,7 @@ fn support_utf8_header_value() {
     let server = server::http(|req| async move {
         assert_eq!(req.headers()["hello"].as_bytes(), "你好".as_bytes());
         hyper::Response::builder()
-            .header("hello", "你好呀")
+            .header("hello", "你好呀".as_bytes())
             .header("Date", "N/A")
             .body("".into())
             .unwrap()
@@ -1784,7 +1784,7 @@ fn redirect_support_utf8_location() {
             "/first_page" => hyper::Response::builder()
                 .status(302)
                 .header("Date", "N/A")
-                .header("Location", "/page二")
+                .header("Location", "/page二".as_bytes())
                 .body("redirecting...".into())
                 .unwrap(),
             "/page%E4%BA%8C" => hyper::Response::builder()

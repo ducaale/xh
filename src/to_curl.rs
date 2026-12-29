@@ -172,7 +172,11 @@ pub fn translate(args: Cli) -> Result<Command> {
     }
     if let Some(num) = args.max_redirects {
         cmd.arg("--max-redirs");
-        cmd.arg(num.to_string());
+        if num == 0 {
+            cmd.arg("-1");
+        } else {
+            cmd.arg((num - 1).to_string());
+        }
     }
     if let Some(filename) = args.output {
         let filename = filename.to_str().ok_or_else(|| anyhow!("Invalid UTF-8"))?;
