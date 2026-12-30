@@ -597,7 +597,7 @@ fn run(args: Cli) -> Result<ExitCode> {
             request.headers_mut().remove(header);
         }
 
-        if let Some(auth_plugin) = auth_plugin {
+        if let Some(auth_plugin) = &mut auth_plugin {
             auth_plugin.exec(&mut request)?;
         }
 
@@ -716,26 +716,24 @@ fn run(args: Cli) -> Result<ExitCode> {
                     Some(0) => None,
                     Some(n) => Some(n),
                 };
-                client = client.with(RedirectFollower::new(
-                    maximum_redirects,
+                client = client.with(RedirectFollower::new(maximum_redirects, |mut request| {
+                    if let Some(auth_plugin) = &mut auth_plugin {
+                        auth_plugin.exec(&mut request)?;
+                    }
                     #[cfg(feature = "http-message-signatures")]
-                    |mut request| {
-                        if let Some((key_id, key_material)) = args.m_sig.key_pair() {
-                            let components = args.m_sig.flattened_components();
-                            let algorithm = args.m_sig.algorithm().map(Into::into);
-                            crate::message_signature::sign_request(
-                                &mut request,
-                                key_id,
-                                key_material,
-                                (!components.is_empty()).then_some(components.as_slice()),
-                                algorithm,
-                            )?;
-                        }
-                        Ok(request)
-                    },
-                    #[cfg(not(feature = "http-message-signatures"))]
-                    Ok,
-                ));
+                    if let Some((key_id, key_material)) = args.m_sig.key_pair() {
+                        let components = args.m_sig.flattened_components();
+                        let algorithm = args.m_sig.algorithm().map(Into::into);
+                        crate::message_signature::sign_request(
+                            &mut request,
+                            key_id,
+                            key_material,
+                            (!components.is_empty()).then_some(components.as_slice()),
+                            algorithm,
+                        )?;
+                    }
+                    Ok(request)
+                }));
             }
             if let Some(Auth::Digest(username, password)) = &auth {
                 client = client.with(DigestAuthMiddleware::new(username, password));

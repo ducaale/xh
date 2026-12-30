@@ -9,7 +9,7 @@ use base64::{Engine as _, engine::general_purpose::STANDARD as base64_standard};
 use regex_lite::Regex;
 use reqwest::StatusCode;
 use reqwest::blocking::{Request, Response};
-use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue, WWW_AUTHENTICATE};
+use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderName, HeaderValue, WWW_AUTHENTICATE};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -151,6 +151,7 @@ pub struct AuthPlugin {
     plugin_path: PathBuf,
     auth: Vec<String>,
     is_auth_sign: bool,
+    prev_header_names: Vec<HeaderName>,
 }
 
 impl AuthPlugin {
@@ -167,10 +168,11 @@ impl AuthPlugin {
             plugin_path,
             auth,
             is_auth_sign,
+            prev_header_names: Vec::new(),
         }
     }
 
-    pub fn exec(&self, request: &mut Request) -> Result<()> {
+    pub fn exec(&mut self, request: &mut Request) -> Result<()> {
         let mut body_base64 = None;
         let plugin_input = if !self.is_auth_sign {
             PluginInput::Auth {
@@ -254,12 +256,19 @@ impl AuthPlugin {
             log::debug!("Unknown {key:?} key received from plugin");
         }
 
+        for header_name in self.prev_header_names.iter() {
+            request.headers_mut().remove(header_name);
+        }
+
         let headers = plugin_output
             .add_headers
             .unwrap_or_default()
             .iter()
             .map(|Header { name, value }| Ok((name.try_into()?, value.try_into()?)))
             .collect::<Result<HeaderMap>>()?;
+
+        self.prev_header_names = headers.keys().cloned().collect();
+
         request.headers_mut().extend(headers);
 
         Ok(())
