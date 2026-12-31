@@ -1,4 +1,4 @@
-## Unreleased
+## [0.26.4] - 2026-12-31
 ### Security fixes
 - Upgrade rustls to v0.23.48 to prefer post-quantum key exchange, see #532 (@ducaale)
 - Upgrade ruzstd to v0.9, see #530 (@ducaale)
