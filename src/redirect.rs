@@ -6,31 +6,30 @@ use reqwest::header::{
 };
 use reqwest::{Method, StatusCode, Url};
 
-#[cfg(feature = "http-message-signatures")]
-use crate::cli::MessageSignature;
 use crate::middleware::{Context, Middleware};
 use crate::utils::{HeaderValueExt, clone_request};
 
-pub struct RedirectFollower {
+pub struct RedirectFollower<F> {
     max_redirects: Option<usize>,
-    #[cfg(feature = "http-message-signatures")]
-    message_signature: Option<MessageSignature>,
+    on_redirect: F,
 }
 
-impl RedirectFollower {
-    pub fn new(
-        max_redirects: Option<usize>,
-        #[cfg(feature = "http-message-signatures")] message_signature: Option<MessageSignature>,
-    ) -> Self {
+impl<F> RedirectFollower<F>
+where
+    F: FnMut(Request) -> Result<Request>,
+{
+    pub fn new(max_redirects: Option<usize>, on_redirect: F) -> Self {
         RedirectFollower {
             max_redirects,
-            #[cfg(feature = "http-message-signatures")]
-            message_signature,
+            on_redirect,
         }
     }
 }
 
-impl Middleware for RedirectFollower {
+impl<F> Middleware for RedirectFollower<F>
+where
+    F: FnMut(Request) -> Result<Request>,
+{
     fn handle(&mut self, mut ctx: Context, mut first_request: Request) -> Result<Response> {
         // This buffers the body in case we need it again later
         // reqwest does *not* do this, it ignores 307/308 with a streaming body
@@ -38,27 +37,15 @@ impl Middleware for RedirectFollower {
         let mut response = self.next(&mut ctx, first_request)?;
         let mut redirects_seen = 0;
 
-        while let Some(mut next_request) = get_next_request(request, &response) {
+        while let Some(next_request) = get_next_request(request, &response) {
             redirects_seen += 1;
             if let Some(max) = self.max_redirects
                 && redirects_seen == max
             {
                 return Err(TooManyRedirects { max_redirects: max }.into());
             }
-            #[cfg(feature = "http-message-signatures")]
-            if let Some(signature) = &self.message_signature
-                && let Some((key_id, key_material)) = signature.key_pair()
-            {
-                let components = signature.flattened_components();
-                let algorithm = signature.algorithm().map(Into::into);
-                crate::message_signature::sign_request(
-                    &mut next_request,
-                    key_id,
-                    key_material,
-                    (!components.is_empty()).then_some(components.as_slice()),
-                    algorithm,
-                )?;
-            }
+
+            let mut next_request = (self.on_redirect)(next_request)?;
 
             log::info!("Following redirect to {}", next_request.url());
             log::trace!("Redirects seen: {redirects_seen}");
@@ -138,9 +125,10 @@ fn get_next_request(mut request: Request, response: &Response) -> Option<Request
 }
 
 // See https://github.com/seanmonstar/reqwest/blob/bbeb1ede4e8098481c3de6f2cafb8ecca1db4ede/src/redirect.rs#L234-L246
-fn is_cross_domain_redirect(next: &Url, previous: &Url) -> bool {
+pub fn is_cross_domain_redirect(next: &Url, previous: &Url) -> bool {
     next.host_str() != previous.host_str()
         || next.port_or_known_default() != previous.port_or_known_default()
+        || next.scheme() != previous.scheme()
 }
 
 // See https://github.com/seanmonstar/reqwest/blob/bbeb1ede4e8098481c3de6f2cafb8ecca1db4ede/src/redirect.rs#L234-L246
