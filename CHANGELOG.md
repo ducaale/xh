@@ -1,3 +1,18 @@
+## [0.26.4] - 2026-12-31
+### Security fixes
+- Upgrade rustls to v0.23.48 to prefer post-quantum key exchange, see #532 (@ducaale)
+- Upgrade ruzstd to v0.9, see #530 (@ducaale)
+
+### Bug fixes
+- Fix digest auth for non-GET methods and query parameters, see #507 (@chinmayp995)
+- Fix subtract overflow error from `--max-redirects=0`, see #536 (@ELNtEL)
+- Fix nushell expecting URL after `--generate`, see #538 (@ELNtEL)
+
+### Other
+- Upgrade to chardetng v1, see #523 (@bgermann)
+- Upgrade to http v1.6, see #537 (@ELNtEL)
+- Remove humantime dependency, see #539 (@ELNtEL)
+
 ## [0.26.3] - 2026-10-21
 ### Security fixes
 - Upgrade rustls-webpki to v0.103.16 and webpki-root-certs to v1.0.10

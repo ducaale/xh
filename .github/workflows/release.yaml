@@ -39,7 +39,7 @@ jobs:
             use-cross: true
             flags: -- --test-threads=1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@master
         with:
@@ -81,7 +81,7 @@ jobs:
             flags: --features=native-tls
             rustflags: -C target-feature=+crt-static
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set RUSTFLAGS env variable
         if: matrix.job.rustflags
