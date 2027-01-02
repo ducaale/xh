@@ -7,15 +7,16 @@ use std::process;
 use anyhow::{Context as _, Result, anyhow};
 use base64::{Engine as _, engine::general_purpose::STANDARD as base64_standard};
 use regex_lite::Regex;
-use reqwest::StatusCode;
 use reqwest::blocking::{Request, Response};
 use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderName, HeaderValue, WWW_AUTHENTICATE};
+use reqwest::{StatusCode, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::cli::AuthType;
 use crate::middleware::{Context, Middleware};
 use crate::netrc;
+use crate::redirect::is_cross_domain_redirect;
 use crate::utils::{clone_request, is_path};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -149,13 +150,14 @@ struct PluginResponseErr {
 #[derive(Debug, PartialEq, Eq)]
 pub struct AuthPlugin {
     plugin_path: PathBuf,
+    url: Url,
     auth: Vec<String>,
     is_auth_sign: bool,
     prev_header_names: Vec<HeaderName>,
 }
 
 impl AuthPlugin {
-    pub fn new(name_or_path: OsString, auth: Vec<String>, is_auth_sign: bool) -> Self {
+    pub fn new(name_or_path: OsString, url: Url, auth: Vec<String>, is_auth_sign: bool) -> Self {
         let mut name_with_prefix = OsString::from("xh-plugin-");
         let plugin_path = std::path::PathBuf::from(if is_path(&name_or_path) {
             &name_or_path
@@ -166,6 +168,7 @@ impl AuthPlugin {
 
         AuthPlugin {
             plugin_path,
+            url,
             auth,
             is_auth_sign,
             prev_header_names: Vec::new(),
@@ -173,6 +176,13 @@ impl AuthPlugin {
     }
 
     pub fn exec(&mut self, request: &mut Request) -> Result<()> {
+        for header_name in self.prev_header_names.iter() {
+            request.headers_mut().remove(header_name);
+        }
+        if is_cross_domain_redirect(request.url(), &self.url) {
+            return Ok(());
+        }
+
         let mut body_base64 = None;
         let plugin_input = if !self.is_auth_sign {
             PluginInput::Auth {
@@ -254,10 +264,6 @@ impl AuthPlugin {
 
         for key in plugin_output.extra.keys() {
             log::debug!("Unknown {key:?} key received from plugin");
-        }
-
-        for header_name in self.prev_header_names.iter() {
-            request.headers_mut().remove(header_name);
         }
 
         let headers = plugin_output

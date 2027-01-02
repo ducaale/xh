@@ -535,6 +535,7 @@ fn run(args: Cli) -> Result<ExitCode> {
         if let Some(name) = args.auth_plugin {
             auth_plugin = Some(AuthPlugin::new(
                 name,
+                url.clone(),
                 args.auth.into_iter().map(|s| s.to_string()).collect(),
                 args.is_auth_sign,
             ));

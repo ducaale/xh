@@ -125,9 +125,10 @@ fn get_next_request(mut request: Request, response: &Response) -> Option<Request
 }
 
 // See https://github.com/seanmonstar/reqwest/blob/bbeb1ede4e8098481c3de6f2cafb8ecca1db4ede/src/redirect.rs#L234-L246
-fn is_cross_domain_redirect(next: &Url, previous: &Url) -> bool {
+pub fn is_cross_domain_redirect(next: &Url, previous: &Url) -> bool {
     next.host_str() != previous.host_str()
         || next.port_or_known_default() != previous.port_or_known_default()
+        || next.scheme() != previous.scheme()
 }
 
 // See https://github.com/seanmonstar/reqwest/blob/bbeb1ede4e8098481c3de6f2cafb8ecca1db4ede/src/redirect.rs#L234-L246
