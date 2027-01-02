@@ -63,7 +63,7 @@ rustls = { version = "0.23.48", optional = true, default-features = false, featu
 tracing = { version = "0.1.41", default-features = false, features = ["log"] }
 percent-encoding = "2.3.1"
 sanitize-filename = "0.6.0"
-quick-xml = "0.38"
+quick-xml = "0.41"
 
 [dependencies.reqwest]
 version = "0.13.2"
